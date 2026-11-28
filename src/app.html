@@ -259,6 +259,35 @@ textarea.inp{height:auto;min-height:96px;padding:12px 14px;resize:vertical;line-
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(56px + env(safe-area-inset-bottom,0px));background:var(--fg);color:var(--bg);padding:10px 16px;border-radius:12px;font-weight:700;font-size:14px;z-index:60;box-shadow:var(--shadow);max-width:calc(100% - 32px)}
 .loading{display:grid;place-items:center;min-height:60vh;color:var(--muted);gap:10px;text-align:center}
 
+/* ---------- Editör: her zaman açık, Trace tarzı ince araç kutuları ---------- */
+#editor{--chrome:rgba(247,248,250,.95);--chrome-fg:#262a2f;--chrome-line:rgba(20,23,27,.1);--chrome-hover:rgba(20,23,27,.07);--muted:#6a727c;--shadow:0 2px 10px rgba(20,30,40,.16),0 0 0 .5px rgba(20,30,40,.08);color-scheme:light}
+#editor svg.i{width:18px;height:18px;stroke-width:1.6}
+#editor .ib{width:34px;height:34px;border-radius:8px}
+#editor .pill{padding:2px;border-radius:11px;gap:1px}
+#editor .title-btn{height:34px;font-size:13px;padding:0 8px 0 2px}
+#editor .title-btn small{font-size:10px}
+#editor .vsep{height:18px;margin:0 2px}
+#editor .rail{padding:2px;border-radius:11px;gap:0}
+#editor .cbtn{width:34px;height:34px}
+#editor .cbtn i{width:18px;height:18px;box-shadow:0 0 0 1.5px var(--chrome),0 0 0 2.5px var(--chrome-line)}
+#editor .rail .tog{width:34px;height:22px}
+#editor .hsep{width:20px;margin:2px 0}
+#editor .sw{width:28px;height:32px}#editor .sw i{width:18px;height:18px}
+#editor .sz{width:28px;height:32px}
+#editor .pop{padding:3px;border-radius:11px}
+#editor .pop.colors{grid-template-columns:repeat(3,28px)}
+#editor .bar{padding:2px 4px;border-radius:11px}
+#editor .bar button.t{height:28px;padding:0 9px;font-size:12.5px}
+#editor .bar .num input{height:26px;width:48px;font-size:12px}
+#editor .bar .ib{width:28px;height:28px}
+#editor .chrome .seg button{height:26px;font-size:12px}
+#editor .drawer{width:250px;border-radius:12px}
+#editor .pg .pt{width:70px}
+#editor .ly .row .ib{width:30px;height:32px}
+#editor .ly .nm{height:32px;font-size:12.5px}
+#editor .status{font-size:10.5px;padding:4px 8px}
+#editor .floatcol,#editor .drawer{top:calc(50px + env(safe-area-inset-top,0px))}
+#editor #zBtn .szdot{max-width:14px;max-height:14px}
 /* ---------- İnce ayar: daha kompakt arayüz (iPad) ---------- */
 svg.i{width:20px;height:20px;stroke-width:1.65}
 .ib{width:40px;height:40px;border-radius:9px}
@@ -378,6 +407,7 @@ svg.i{width:20px;height:20px;stroke-width:1.65}
 const GRID = 24;
 const COLORS = ['#1f2328','#e0362c','#f08c00','#f5c400','#7b2cbf','#1f6feb','#2e9e44','#8b5a2b'];
 const SIZES = [1.6, 2.8, 4.5, 7, 11];
+const BRUSH_SIZES = [18, 36, 60, 96, 150];
 const TEXT_SIZES = [14, 18, 24, 32, 44];
 const PAPER = { A4: [297, 210], A3: [420, 297] };
 const SCALES = [10, 20, 25, 50, 100];
@@ -421,6 +451,7 @@ const ICON = {
   unlock:'<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 017.6-1.7"/>',
   flip:'<path d="M12 3v18"/><path d="M9 7L4 17h5zM15 7l5 10h-5z"/>',
   up:'<path d="M12 19V5M6 11l6-6 6 6"/>', down:'<path d="M12 5v14M6 13l6 6 6-6"/>',
+  brush:'<path d="M13.5 4.5l6 6-7 7-6-6z"/><path d="M6.5 11.5c-2 .4-3 1.8-3 3.8 0 1.6-.6 3-1.5 3.9 3.2.2 6.6-.6 8.3-3.4"/>',
   copy:'<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 00-1-1H5a1 1 0 00-1 1v10a1 1 0 001 1h3"/>',
   merge:'<path d="M7 4v6l5 5 5-5V4"/><path d="M12 15v5"/>',
   gear:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 01-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 010-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 014 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 010 4h-.1a1.7 1.7 0 00-1.5 1z"/>',
@@ -428,12 +459,12 @@ const ICON = {
 };
 const svg = (k, cls = 'i') => `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true">${ICON[k]}</svg>`;
 const TOOLGROUPS = [
-  [['select', 'Seç (boş yerde sürükle: kement)'], ['pen', 'Kalem (basınca duyarlı)'], ['marker', 'Marker'], ['hl', 'Fosforlu kalem'], ['eraser', 'Silgi']],
+  [['select', 'Seç (boş yerde sürükle: kement)'], ['pen', 'Kalem (basınca duyarlı)'], ['marker', 'Marker'], ['hl', 'Fosforlu kalem'], ['brush', 'Boya fırçası (üst üste geçtikçe koyulaşır)'], ['eraser', 'Silgi']],
   [['line', 'Düz çizgi'], ['wall', 'Duvar'], ['rect', 'Dikdörtgen (dolap, mobilya)'], ['circ', 'Daire'], ['area', 'Alan ve m² (köşelere dokun)'], ['dim', 'Ölçü çizgisi']],
   [['text', 'Yazı'], ['note', 'Not kâğıdı'], ['callout', 'Oklu not (hedeften yazıya sürükle)']]
 ];
 const ALL_TOOLS = TOOLGROUPS.flat().map(t => t[0]);
-const STROKE_TOOLS = ['pen', 'marker', 'hl'];
+const STROKE_TOOLS = ['pen', 'marker', 'hl', 'brush'];
 const FONTS = [['sans', 'Düz'], ['bold', 'Kalın'], ['hand', 'El yazısı'], ['mono', 'Teknik']];
 
 /* ================= Yardımcılar ================= */
@@ -1119,6 +1150,28 @@ function strokePath(o) {
   }
   pathCache.set(o, p); return p;
 }
+// Boya fırçası: yumuşak kenarlı damgalar; üst üste geldikçe koyulaşır
+const stampCache = new Map();
+function brushStamp(color) {
+  let st = stampCache.get(color); if (st) return st;
+  st = document.createElement('canvas'); st.width = st.height = 96; const x = st.getContext('2d');
+  const g = x.createRadialGradient(48, 48, 0, 48, 48, 48);
+  g.addColorStop(0, hexA(color, 1)); g.addColorStop(.45, hexA(color, .75)); g.addColorStop(.8, hexA(color, .22)); g.addColorStop(1, hexA(color, 0));
+  x.fillStyle = g; x.fillRect(0, 0, 96, 96); stampCache.set(color, st); return st;
+}
+function drawBrush(c, o, la) {
+  const Pt = o.pts, n = Pt.length / 3, st = brushStamp(/^#/.test(o.c) ? o.c : '#1f2328');
+  c.globalAlpha = la * .16;
+  const dab = (x, y, p) => { const d = o.w * (.55 + .6 * p); c.drawImage(st, x - d / 2, y - d / 2, d, d); };
+  dab(Pt[0], Pt[1], Pt[2]);
+  let carry = 0; const sp = Math.max(1, o.w * .16);
+  for (let i = 1; i < n; i++) {
+    const x0 = Pt[i * 3 - 3], y0 = Pt[i * 3 - 2], x1 = Pt[i * 3], y1 = Pt[i * 3 + 1], L = Math.hypot(x1 - x0, y1 - y0);
+    let t = sp - carry;
+    while (t <= L) { const f = t / L; dab(x0 + (x1 - x0) * f, y0 + (y1 - y0) * f, Pt[i * 3 - 1] + (Pt[i * 3 + 2] - Pt[i * 3 - 1]) * f); t += sp; }
+    carry = L - (t - sp);
+  }
+}
 const segLine = (c, a, b) => { c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.stroke(); };
 function polyArea(pts) { let s = 0; const n = pts.length / 2; for (let i = 0; i < n; i++) { const j = (i + 1) % n; s += pts[i * 2] * pts[j * 2 + 1] - pts[j * 2] * pts[i * 2 + 1]; } return Math.abs(s) / 2; }
 const m2 = px2 => px2 * cmPerPx() * cmPerPx() / 10000;
@@ -1139,6 +1192,7 @@ function drawObj(c, o, z, la = 1, layer) {
   c.save(); c.globalAlpha = la; c.lineCap = 'round'; c.lineJoin = 'round';
   switch (o.t) {
     case 's':
+      if (o.tool === 'brush') { drawBrush(c, o, la); break; }
       if (o.tool === 'pen') { c.fillStyle = o.c; c.fill(strokePath(o)); }
       else { if (o.tool === 'hl') { c.globalAlpha = la * .34; c.globalCompositeOperation = 'multiply'; } c.strokeStyle = o.c; c.lineWidth = o.tool === 'hl' ? o.w * 3.4 : o.w * 1.2; c.stroke(strokePath(o)); }
       break;
@@ -1352,7 +1406,7 @@ function segDist(p, a, b) {
 }
 function bbox(o) {
   switch (o.t) {
-    case 's': { let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; const Pt = o.pts; for (let i = 0; i < Pt.length; i += 3) { x0 = Math.min(x0, Pt[i]); x1 = Math.max(x1, Pt[i]); y0 = Math.min(y0, Pt[i + 1]); y1 = Math.max(y1, Pt[i + 1]); } const m = o.w * (o.tool === 'hl' ? 1.8 : 1); return [x0 - m, y0 - m, x1 + m, y1 + m]; }
+    case 's': { let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; const Pt = o.pts; for (let i = 0; i < Pt.length; i += 3) { x0 = Math.min(x0, Pt[i]); x1 = Math.max(x1, Pt[i]); y0 = Math.min(y0, Pt[i + 1]); y1 = Math.max(y1, Pt[i + 1]); } const m = o.w * (o.tool === 'hl' ? 1.8 : o.tool === 'brush' ? .6 : 1); return [x0 - m, y0 - m, x1 + m, y1 + m]; }
     case 'l': case 'r': case 'w': case 'd': { const m = o.t === 'w' ? o.w / 2 + 2 : o.t === 'd' ? (o.fs || 15) + 8 : o.w; return [Math.min(o.a[0], o.b[0]) - m, Math.min(o.a[1], o.b[1]) - m, Math.max(o.a[0], o.b[0]) + m, Math.max(o.a[1], o.b[1]) + m]; }
     case 'c': return [o.cx - o.r - o.w, o.cy - o.r - o.w, o.cx + o.r + o.w, o.cy + o.r + o.w];
     case 'a': { let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; for (let i = 0; i < o.pts.length; i += 2) { x0 = Math.min(x0, o.pts[i]); x1 = Math.max(x1, o.pts[i]); y0 = Math.min(y0, o.pts[i + 1]); y1 = Math.max(y1, o.pts[i + 1]); } return [x0, y0, x1, y1]; }
@@ -1365,7 +1419,7 @@ function bbox(o) {
 function hit(o, p, tol) {
   const inB = b => p[0] > b[0] - tol && p[0] < b[2] + tol && p[1] > b[1] - tol && p[1] < b[3] + tol;
   switch (o.t) {
-    case 's': { const Pt = o.pts, w = (o.tool === 'hl' ? o.w * 1.7 : o.w * .6) + tol; if (Pt.length === 3) return Math.hypot(p[0] - Pt[0], p[1] - Pt[1]) < w; for (let i = 0; i < Pt.length - 3; i += 3) if (segDist(p, [Pt[i], Pt[i + 1]], [Pt[i + 3], Pt[i + 4]]) < w) return true; return false; }
+    case 's': { const Pt = o.pts, w = (o.tool === 'hl' ? o.w * 1.7 : o.tool === 'brush' ? o.w * .45 : o.w * .6) + tol; if (Pt.length === 3) return Math.hypot(p[0] - Pt[0], p[1] - Pt[1]) < w; for (let i = 0; i < Pt.length - 3; i += 3) if (segDist(p, [Pt[i], Pt[i + 1]], [Pt[i + 3], Pt[i + 4]]) < w) return true; return false; }
     case 'l': case 'w': return segDist(p, o.a, o.b) < tol + o.w / 2;
     case 'd': { if (segDist(p, o.a, o.b) < tol + 3) return true; const m = [(o.a[0] + o.b[0]) / 2, (o.a[1] + o.b[1]) / 2]; return Math.hypot(p[0] - m[0], p[1] - m[1]) < (o.fs || 15) * 1.4 + tol; }
     case 'r': { const x0 = Math.min(o.a[0], o.b[0]), y0 = Math.min(o.a[1], o.b[1]), x1 = Math.max(o.a[0], o.b[0]), y1 = Math.max(o.a[1], o.b[1]); if (o.fill && o.fill !== 'none' && p[0] > x0 && p[0] < x1 && p[1] > y0 && p[1] < y1) return true; const t = tol + o.w / 2; return [[[x0, y0], [x1, y0]], [[x1, y0], [x1, y1]], [[x1, y1], [x0, y1]], [[x0, y1], [x0, y0]]].some(([a, b]) => segDist(p, a, b) < t); }
@@ -1538,6 +1592,7 @@ function startTool(e, sx, sy, guideEdge) {
     const pr = pen ? (e.pressure || .5) : .5, p0 = guideEdge ? projEdge(guideEdge, w) : w;
     const al = activeLayer(), la = al && !al.locked && al.kind !== 'photo' ? (al.opacity ?? 1) : 1;
     G = { kind: 'stroke', pid, pen, sp: pr, last: [sx, sy], edge: guideEdge, la, obj: { t: 's', id: uid(), tool: t, c: E.color, w: SIZES[E.size], pts: [r1(p0[0]), r1(p0[1]), r2(pr)] } };
+    if (t === 'brush') G.obj.w = BRUSH_SIZES[E.size];
     snapshotScene();
   } else if (t === 'eraser') { G = { kind: 'erase', pid, pen, before: snapDoc(), changed: false }; eraseAt(w); }
   else if (['line', 'wall', 'rect', 'dim', 'circ', 'callout'].includes(t)) { const a = t === 'callout' ? w : snapStart(w); G = { kind: 'shape', pid, pen, a, b: a }; }
@@ -1718,7 +1773,7 @@ $('#sEdit').onclick = () => { const s = selList()[0]; if (!s) return; s.o.t === 
 $('#sFill').onclick = () => { const order = ['none', 'solid', 'hatch'], sl = selList().filter(({ o }) => ['r', 'c', 'a'].includes(o.t)); if (!sl.length) return; const nf = order[(order.indexOf(sl[0].o.fill || 'none') + 1) % 3]; commit(() => { for (const { o } of sl) replaceObj(o.id, { ...o, fill: nf }); }); toast(nf === 'none' ? 'Dolgu yok' : nf === 'solid' ? 'Renk dolgusu' : 'Tarama', 900); };
 
 /* ---- Araç şeridi (ince, açılır gruplar) ---- */
-const RAIL = [['select', ['select']], ['pens', ['pen', 'marker', 'hl']], ['eraser', ['eraser']], ['shapes', ['line', 'wall', 'rect', 'circ']], ['area', ['area']], ['dim', ['dim']], ['texts', ['text', 'note', 'callout']]];
+const RAIL = [['select', ['select']], ['pens', ['pen', 'marker', 'hl', 'brush']], ['eraser', ['eraser']], ['shapes', ['line', 'wall', 'rect', 'circ']], ['area', ['area']], ['dim', ['dim']], ['texts', ['text', 'note', 'callout']]];
 const TOOL_LABEL = Object.fromEntries(TOOLGROUPS.flat());
 let groupLast = lsGet('groupLast', {});
 const groupOf = t => RAIL.find(g => g[1].includes(t));
@@ -1763,7 +1818,8 @@ function colorPop(btn) {
   openPop(btn, kids, 'colors');
 }
 function sizePop(btn) {
-  openPop(btn, SIZES.map((s, i) => { const d = 4 + i * 3.2; return el('button', { class: 'sz' + (i === E.size ? ' on' : ''), 'aria-label': 'Kalınlık ' + (i + 1), html: `<i style="width:${d}px;height:${d}px"></i>`, onclick: () => { setSize(i); closePop(); } }); }));
+  const brush = E.tool === 'brush';
+  openPop(btn, SIZES.map((s, i) => { const d = brush ? 8 + i * 4 : 4 + i * 3.2; return el('button', { class: 'sz' + (i === E.size ? ' on' : ''), 'aria-label': 'Kalınlık ' + (i + 1), title: brush ? fmtCm(BRUSH_SIZES[i] * cmPerPx()) : '', html: `<i style="width:${d}px;height:${d}px${brush ? ';background:radial-gradient(circle,var(--chrome-fg) 30%,transparent 72%)' : ''}"></i>`, onclick: () => { setSize(i); closePop(); } }); }));
 }
 function syncDock() {
   if (!E) return;
@@ -1787,7 +1843,7 @@ function setColor(c) {
 function setSize(i) {
   E.size = i; lsSet('size', i); syncDock();
   const sl = selList().filter(({ o }) => !['i', 'w'].includes(o.t)); if (!sl.length) return;
-  commit(() => { for (const { o } of sl) { const n = { ...o }; if (o.t === 'x' || o.t === 'k') n.s = TEXT_SIZES[i]; else if (o.t === 'd' || o.t === 'a') n.fs = TEXT_SIZES[i]; else n.w = SIZES[i]; replaceObj(o.id, n); } });
+  commit(() => { for (const { o } of sl) { const n = { ...o }; if (o.t === 'x' || o.t === 'k') n.s = TEXT_SIZES[i]; else if (o.t === 'd' || o.t === 'a') n.fs = TEXT_SIZES[i]; else n.w = o.tool === 'brush' ? BRUSH_SIZES[i] : SIZES[i]; replaceObj(o.id, n); } });
 }
 
 /* ---- Cetveller ---- */
