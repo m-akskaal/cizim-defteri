@@ -258,6 +258,74 @@ textarea.inp{height:auto;min-height:96px;padding:12px 14px;resize:vertical;line-
 .preview-img{max-width:100%;border-radius:10px;border:1px solid var(--line);display:block}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(56px + env(safe-area-inset-bottom,0px));background:var(--fg);color:var(--bg);padding:10px 16px;border-radius:12px;font-weight:700;font-size:14px;z-index:60;box-shadow:var(--shadow);max-width:calc(100% - 32px)}
 .loading{display:grid;place-items:center;min-height:60vh;color:var(--muted);gap:10px;text-align:center}
+
+/* ---------- İnce ayar: daha kompakt arayüz (iPad) ---------- */
+svg.i{width:20px;height:20px;stroke-width:1.65}
+.ib{width:40px;height:40px;border-radius:9px}
+.pill{border-radius:12px;padding:3px}
+.title-btn{height:40px;font-size:14px}
+.title-btn small{font-size:10.5px}
+.vsep{height:22px}
+.rail{padding:3px;border-radius:14px;gap:1px}
+.cbtn{width:40px;height:40px}
+.cbtn i{width:21px;height:21px}
+.rail .tog{width:40px;height:26px}
+.hsep{width:24px}
+.sw{width:30px;height:38px}.sw i{width:20px;height:20px}
+.sz{width:28px;height:38px}
+.pop.colors{grid-template-columns:repeat(3,32px)}
+.bar{padding:3px 5px;border-radius:12px}
+.bar button.t{height:32px;padding:0 10px;font-size:13px;border-radius:8px}
+.bar .lbl{font-size:12.5px}
+.bar .num{font-size:12px}
+.bar .num input{width:52px;height:30px;font-size:13px}
+.bar .ib{width:32px;height:32px}
+.bar .info{font-size:12px}
+.chrome .seg button{height:28px;font-size:12.5px}
+.drawer{width:268px;border-radius:14px}
+.drawer .dh{padding:6px}
+.drawer .db{padding:6px;gap:4px}
+.pg{gap:8px;padding:5px}
+.pg .pt{width:78px}
+.pg .pn b{font-size:13px}
+.pg .pn small{font-size:10.5px}
+.ly .row .ib{width:34px;height:36px}
+.ly .nm{font-size:13px;height:36px}
+.rng{grid-template-columns:84px 1fr 36px;font-size:11.5px}
+.drawer .btn.sm{height:32px;font-size:12.5px;padding:0 10px}
+.drawer .hint{font-size:12px}
+.status{font-size:11px;padding:5px 9px}
+.floatcol{top:calc(58px + env(safe-area-inset-top,0px))}
+.drawer{top:calc(58px + env(safe-area-inset-top,0px))}
+.topbar{padding-top:calc(8px + env(safe-area-inset-top,0px))}
+/* açılış ekranı: tek ekran, içerik kendi içinde kayar */
+@media (min-width:901px){
+  html,body{height:100%;overflow:hidden}
+  #gallery{height:100vh;height:100dvh;overflow:hidden}
+  .side{height:100%;gap:18px;padding-block:18px 14px}
+  .gm{height:100%;overflow-y:auto;-webkit-overflow-scrolling:touch;padding-block:18px 28px}
+}
+.brand-mark{width:38px;height:38px;font-size:20px;border-radius:10px}
+.brand b{font-size:16.5px}
+.snav button{height:40px;font-size:14px}
+.g-title h1{font-size:clamp(22px,2.4vw,28px)}
+.g-title p{font-size:12.5px;margin-top:4px}
+.search{height:40px;width:220px}
+.btn{height:40px;font-size:14px;padding:0 14px}
+.qa{margin:18px 0 4px;gap:12px}
+.qa button{padding:11px 12px;gap:12px;border-radius:14px}
+.qa .ic{width:40px;height:40px;border-radius:10px}
+.qa b{font-size:14.5px}
+.qa small{font-size:12px}
+.sec{margin-top:22px}
+.sec-h{margin-bottom:10px}
+.sec-h h2{font-size:15.5px}
+.grid{grid-template-columns:repeat(auto-fill,minmax(176px,1fr));gap:18px 14px}
+.strip{grid-auto-columns:minmax(176px,200px);gap:14px}
+.card{gap:7px}
+.card .name{font-size:14px}
+.card .sub{font-size:11.5px}
+.note{margin-top:26px;font-size:12px}
 </style>
 
 <section id="gallery" aria-label="Projeler">
@@ -1794,8 +1862,8 @@ function fitView() {
   let b = R ? [R[0], R[1], R[0] + R[2], R[1] + R[3]] : cb;
   if (R && cb) b = [Math.min(b[0], cb[0]), Math.min(b[1], cb[1]), Math.max(b[2], cb[2]), Math.max(b[3], cb[3])];
   if (!b) { E.view = { x: r.width / 2, y: r.height / 2, z: 1 }; requestRender(); return; }
-  const drawerW = $('#drawer').hidden || r.width < 760 ? 0 : 310, railW = 66;
-  const padT = 72, padB = 24, padX = 20, aw = r.width - padX * 2 - drawerW - railW;
+  const drawerW = $('#drawer').hidden || r.width < 760 ? 0 : 280, railW = 58;
+  const padT = 62, padB = 24, padX = 20, aw = r.width - padX * 2 - drawerW - railW;
   const left = padX + (dev.lefty ? drawerW : railW);
   const z = clamp(Math.min(aw / (b[2] - b[0] || 1), (r.height - padT - padB) / (b[3] - b[1] || 1)), 0.05, 4);
   E.view = { z, x: left + aw / 2 - (b[0] + b[2]) / 2 * z, y: padT + (r.height - padT - padB) / 2 - (b[1] + b[3]) / 2 * z };
