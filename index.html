@@ -699,7 +699,8 @@ function renderGallery() {
       body.append(emptyBox('Henüz çizim yok', 'A4 veya A3 kâğıda ölçekli kroki çizin ya da mekânın fotoğrafını çekip üstüne ölçü ve not yazın. Nasıl göründüğünü görmek için örnek bir çizim ekleyebilirsiniz.', el('button', { class: 'btn', html: svg('ruler') + 'Örnek çizim ekle', onclick: addSample })));
       return;
     }
-    if (drawings.length) {
+    const fids0 = new Set(folders.map(f => f.id));
+    if (drawings.length > 1 && drawings.some(d => d.folder && fids0.has(d.folder))) {
       const strip = el('div', { class: 'strip' }); for (const d of drawings.slice(0, 8)) strip.append(drawingCard(d, true));
       section('Son çizimler', null, strip, drawings.length > 8 ? el('button', { text: 'Tümünü gör ›', onclick: () => go('recent') }) : null);
     }
