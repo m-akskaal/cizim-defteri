@@ -15,6 +15,7 @@ cat <<'HEAD'
 <meta name="apple-mobile-web-app-title" content="Çizim Defteri">
 <meta name="theme-color" content="#14171b">
 <link rel="manifest" href="manifest.webmanifest">
+<script>window.APP_V='__V__'</script>
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="icon-192.png">
 <style>body{margin:0;font-family:system-ui,-apple-system,sans-serif;overscroll-behavior:none}img{max-width:100%}#gallery{padding-top:env(safe-area-inset-top,0px)}@media (max-width:900px){#gallery{padding-top:0}.side{padding-top:calc(14px + env(safe-area-inset-top,0px))}}</style>
@@ -24,5 +25,6 @@ HEAD
 cat app.html
 echo '</body></html>'
 } > ../index.html
+sed -i "s/__V__/$V/" ../index.html
 sed "s/__V__/$V/" sw.template.js > ../sw.js
 echo "built $V"

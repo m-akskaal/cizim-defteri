@@ -9,6 +9,7 @@
 <meta name="apple-mobile-web-app-title" content="Çizim Defteri">
 <meta name="theme-color" content="#14171b">
 <link rel="manifest" href="manifest.webmanifest">
+<script>window.APP_V='202611281927'</script>
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="icon-192.png">
 <style>body{margin:0;font-family:system-ui,-apple-system,sans-serif;overscroll-behavior:none}img{max-width:100%}#gallery{padding-top:env(safe-area-inset-top,0px)}@media (max-width:900px){#gallery{padding-top:0}.side{padding-top:calc(14px + env(safe-area-inset-top,0px))}}</style>
@@ -2141,7 +2142,9 @@ function openSettings() {
       el('div', { class: 'logo-row' }, [
         el('button', { type: 'button', class: 'btn sm', html: svg('share') + 'Yedek al', onclick: exportBackup }),
         el('button', { type: 'button', class: 'btn sm', html: svg('folder') + 'Yedekten yükle', onclick: importBackup })]),
-      el('p', { class: 'hint', text: 'Yedek dosyası tüm proje, çizim ve fotoğrafları içerir. Yüklerken mevcut çizimler silinmez; aynı çizim varsa yedektekiyle güncellenir.' })])
+      el('p', { class: 'hint', text: 'Yedek dosyası tüm proje, çizim ve fotoğrafları içerir. Yüklerken mevcut çizimler silinmez; aynı çizim varsa yedektekiyle güncellenir.' })]),
+    sec('Uygulama', [el('div', { class: 'logo-row' }, [el('span', { class: 'hint', text: 'Sürüm: ' + (window.APP_V || 'Claude içi') }),
+      window.claude ? null : el('button', { type: 'button', class: 'btn sm', html: svg('undo') + 'Güncellemeyi denetle', onclick: checkUpdate })])])
   ]);
   modal({ title: 'Ayarlar', wide: true, body, actions: [{ label: 'Vazgeç', run: c => c() }, { label: 'Kaydet', kind: 'primary', run: c => {
     const wv = parseFloat(wall.value.replace(',', '.')); if (wv > 0) nd.wallCm = wv;
@@ -2189,7 +2192,23 @@ function toggleFS() { try { document.fullscreenElement ? document.exitFullscreen
 /* ================= Başlangıç ================= */
 buildDock();
 if (document.fonts && document.fonts.load) Promise.all(['700 20px Caveat', '600 20px Manrope', '800 20px Manrope', '600 14px "IBM Plex Mono"'].map(f => document.fonts.load(f).catch(() => {}))).then(() => requestRender());
-if (!window.claude && 'serviceWorker' in navigator && location.protocol === 'https:') { try { navigator.serviceWorker.register('sw.js'); } catch (e) {} }
+let swReg = null;
+if (!window.claude && 'serviceWorker' in navigator && location.protocol === 'https:') {
+  try {
+    const hadCtrl = !!navigator.serviceWorker.controller;
+    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => { swReg = r; r.update().catch(() => {}); }).catch(() => {});
+    // yeni sürüm devreye girince, çizim açık değilse sayfayı bir kez yenile
+    let reloaded = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadCtrl && !reloaded && !E) { reloaded = true; location.reload(); } });
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && swReg) swReg.update().catch(() => {}); });
+  } catch (e) {}
+}
+async function checkUpdate() {
+  if (!swReg) return toast('Bu görünümde güncelleme kendiliğinden gelir');
+  toast('Güncelleme denetleniyor…', 1500);
+  try { await swReg.update(); } catch (e) {}
+  setTimeout(() => location.reload(), 1200);
+}
 (async function boot() {
   caps.downloads = useCap('downloads', 9000);
   await Store.init();
