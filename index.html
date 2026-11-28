@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-title" content="Çizim Defteri">
 <meta name="theme-color" content="#14171b">
 <link rel="manifest" href="manifest.webmanifest">
-<script>window.APP_V='202611281946'</script>
+<script>window.APP_V='202611281956'</script>
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="icon-192.png">
 <style>body{margin:0;font-family:system-ui,-apple-system,sans-serif;overscroll-behavior:none}img{max-width:100%}#gallery{padding-top:env(safe-area-inset-top,0px)}@media (max-width:900px){#gallery{padding-top:0}.side{padding-top:calc(14px + env(safe-area-inset-top,0px))}}</style>
@@ -49,7 +49,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
 
 /* ---------- Galeri ---------- */
-#gallery{min-height:100%;display:grid;grid-template-columns:252px minmax(0,1fr)}
+#gallery{min-height:100%;display:grid;grid-template-columns:clamp(190px,21vw,252px) minmax(0,1fr)}
 .side{position:sticky;top:0;align-self:start;height:100vh;box-sizing:border-box;display:flex;flex-direction:column;gap:22px;background:var(--surface);border-right:1px solid var(--line);padding-block:22px 18px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:16px}
 .brand{display:flex;align-items:center;gap:12px;min-width:0}
 .brand-mark{width:42px;height:42px;border-radius:11px;background:var(--fg);color:var(--accent);display:grid;place-items:center;flex:none;font-weight:800;font-size:22px;letter-spacing:-.04em}
@@ -130,7 +130,7 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 .empty p{margin:0;color:var(--muted);max-width:46ch;line-height:1.5}
 .empty .row{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
 .note{font-size:13px;color:var(--muted);margin-top:40px;line-height:1.5;max-width:72ch}
-@media (max-width:900px){
+@media (max-width:640px){
   #gallery{grid-template-columns:minmax(0,1fr)}
   .side{position:static;height:auto;flex-direction:row;flex-wrap:wrap;align-items:center;gap:12px 16px;border-right:0;border-bottom:1px solid var(--line);padding-block:14px 10px;padding-right:max(16px,env(safe-area-inset-right,0px))}
   .side .tape,.side-foot{display:none}
@@ -276,13 +276,38 @@ textarea.inp{height:auto;min-height:96px;padding:12px 14px;resize:vertical;line-
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(56px + env(safe-area-inset-bottom,0px));background:var(--fg);color:var(--bg);padding:10px 16px;border-radius:12px;font-weight:700;font-size:14px;z-index:60;box-shadow:var(--shadow);max-width:calc(100% - 32px)}
 .loading{display:grid;place-items:center;min-height:60vh;color:var(--muted);gap:10px;text-align:center}
 
+@media (max-width:1100px) and (min-width:641px){
+  .side{gap:14px;padding-left:max(12px,env(safe-area-inset-left,0px));padding-right:12px}
+  .brand-mark{width:32px;height:32px;font-size:17px}
+  .brand b{font-size:15px}.brand small{font-size:11.5px}
+  .snav button{height:36px;font-size:13px;gap:9px;padding:0 9px}
+  .gm{padding-left:20px;padding-right:max(16px,env(safe-area-inset-right,0px))}
+  .g-title h1{font-size:22px}
+  .g-title p{font-size:11.5px}
+  .search{width:180px;height:36px}
+  .btn{height:36px;font-size:13px;padding:0 12px}
+  .qa{gap:8px;margin-top:14px}
+  .qa button{padding:9px;gap:9px}
+  .qa .ic{width:32px;height:32px}
+  .qa b{font-size:13px}
+  .qa small{display:none}
+  .qa b{white-space:nowrap}
+  .grid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px 12px}
+  .strip{grid-auto-columns:minmax(150px,170px)}
+  .card .name{font-size:13px}
+  .firmcard{padding:8px}
+  .note{display:none}
+}
 /* ---------- Editör: her zaman açık, Trace tarzı ince araç kutuları ---------- */
-#editor{--chrome:rgba(247,248,250,.95);--chrome-fg:#262a2f;--chrome-line:rgba(20,23,27,.1);--chrome-hover:rgba(20,23,27,.07);--muted:#6a727c;--shadow:0 2px 10px rgba(20,30,40,.16),0 0 0 .5px rgba(20,30,40,.08);color-scheme:light}
+#editor{--chrome:rgba(232,235,239,.96);--chrome-fg:#262a2f;--chrome-line:rgba(20,23,27,.1);--chrome-hover:rgba(20,23,27,.07);--muted:#6a727c;--shadow:0 2px 10px rgba(20,30,40,.16),0 0 0 .5px rgba(20,30,40,.08);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) #editor{--chrome:rgba(40,44,50,.96);--chrome-fg:#e9ecef;--chrome-line:rgba(255,255,255,.1);--chrome-hover:rgba(255,255,255,.08);--muted:#9aa3ad;--shadow:0 2px 12px rgba(0,0,0,.35);color-scheme:dark}}
+:root[data-theme="dark"] #editor{--chrome:rgba(40,44,50,.96);--chrome-fg:#e9ecef;--chrome-line:rgba(255,255,255,.1);--chrome-hover:rgba(255,255,255,.08);--muted:#9aa3ad;--shadow:0 2px 12px rgba(0,0,0,.35);color-scheme:dark}
 #editor svg.i{width:18px;height:18px;stroke-width:1.6}
 #editor .ib{width:34px;height:34px;border-radius:8px}
 #editor .pill{padding:2px;border-radius:11px;gap:1px}
-#editor .title-btn{height:34px;font-size:13px;padding:0 8px 0 2px}
-#editor .title-btn small{font-size:10px}
+#editor .title-btn{height:30px;font-size:12px;padding:0 7px 0 0;max-width:22vw}
+#editor .topbar .pill:first-child .ib{width:28px;height:30px}
+#editor .title-btn small{font-size:9.5px}
 #editor .vsep{height:18px;margin:0 2px}
 #editor .rail{padding:2px;border-radius:11px;gap:0}
 #editor .cbtn{width:34px;height:34px}
@@ -345,7 +370,7 @@ svg.i{width:20px;height:20px;stroke-width:1.65}
 .drawer{top:calc(58px + env(safe-area-inset-top,0px))}
 .topbar{padding-top:calc(8px + env(safe-area-inset-top,0px))}
 /* açılış ekranı: tek ekran, içerik kendi içinde kayar */
-@media (min-width:901px){
+@media (min-width:641px){
   html,body{height:100%;overflow:hidden}
   #gallery{height:100vh;height:100dvh;overflow:hidden}
   .side{height:100%;gap:18px;padding-block:18px 14px}
