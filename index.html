@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-title" content="Çizim Defteri">
 <meta name="theme-color" content="#14171b">
 <link rel="manifest" href="manifest.webmanifest">
-<script>window.APP_V='202611281959'</script>
+<script>window.APP_V='202611282002'</script>
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="icon-192.png">
 <style>body{margin:0;font-family:system-ui,-apple-system,sans-serif;overscroll-behavior:none}img{max-width:100%}#gallery{padding-top:env(safe-area-inset-top,0px)}@media (max-width:900px){#gallery{padding-top:0}.side{padding-top:calc(14px + env(safe-area-inset-top,0px))}}</style>
@@ -969,24 +969,65 @@ function newFromPhoto(ph) {
 }
 
 /* ---- İçe aktarma: Trace DXF, çoklu görsel, yedek ---- */
+// ZIP açıcı (ek kütüphane yok): Trace "Vektörel" çıktısı .zip içinde .dxf verir
+async function unzip(buf) {
+  const dv = new DataView(buf), u8 = new Uint8Array(buf), dec = new TextDecoder();
+  let e = -1; for (let i = buf.byteLength - 22; i >= Math.max(0, buf.byteLength - 66000); i--) if (dv.getUint32(i, true) === 0x06054b50) { e = i; break; }
+  if (e < 0) throw new Error('ZIP dosyası okunamadı');
+  const count = dv.getUint16(e + 10, true); let off = dv.getUint32(e + 16, true); const out = [];
+  for (let k = 0; k < count; k++) {
+    if (dv.getUint32(off, true) !== 0x02014b50) break;
+    const method = dv.getUint16(off + 10, true), csize = dv.getUint32(off + 20, true), nlen = dv.getUint16(off + 28, true), xlen = dv.getUint16(off + 30, true), clen = dv.getUint16(off + 32, true), loff = dv.getUint32(off + 42, true);
+    const name = dec.decode(u8.subarray(off + 46, off + 46 + nlen)); off += 46 + nlen + xlen + clen;
+    if (name.endsWith('/') || /(^|\/)__MACOSX\/|(^|\/)\._/.test(name)) continue;
+    const ds = loff + 30 + dv.getUint16(loff + 26, true) + dv.getUint16(loff + 28, true), raw = u8.slice(ds, ds + csize);
+    let data;
+    if (method === 0) data = raw;
+    else if (method === 8) {
+      if (typeof DecompressionStream === 'undefined') throw new Error('Bu cihaz ZIP açamıyor; iPadOS’u güncelleyin veya dosyayı Dosyalar’da açıp içindeki DXF’i seçin');
+      data = new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
+    } else continue;
+    out.push({ name, data });
+  }
+  return out;
+}
 function pickImport() {
   const inp = el('input', { type: 'file', multiple: true });   // accept yok: iPad'de tüm dosya türleri seçilebilsin
   inp.onchange = async () => {
     const files = [...(inp.files || [])]; if (!files.length) return;
     const folder = nav.view === 'folder' ? nav.folder : null;
-    const ext = f => (f.name.split('.').pop() || '').toLowerCase();
-    const json = files.find(f => ext(f) === 'json'); if (json) return importBackupFile(json);
-    const dxfs = files.filter(f => ext(f) === 'dxf'), imgs = files.filter(f => /^image\//.test(f.type) || ['jpg', 'jpeg', 'png', 'heic', 'webp'].includes(ext(f)));
-    const other = files.filter(f => !dxfs.includes(f) && !imgs.includes(f));
-    if (other.length) toast(`${other.map(f => f.name).join(', ')} açılamadı. Desteklenen: DXF, görsel, yedek (.json). Trace “Proje” ve PDF dosyaları henüz desteklenmiyor.`, 5000);
+    const ext = n => (String(n).split('.').pop() || '').toLowerCase();
+    const isImg = (n, t) => /^image\//.test(t || '') || ['jpg', 'jpeg', 'png', 'heic', 'webp'].includes(ext(n));
+    const json = files.find(f => ext(f.name) === 'json'); if (json) return importBackupFile(json);
+    const dxfs = [], imgs = [], skipped = [];
+    for (const f of files) {
+      const x = ext(f.name);
+      if (x === 'dxf') dxfs.push({ name: f.name, text: await f.text() });
+      else if (isImg(f.name, f.type)) imgs.push({ name: f.name, blob: f });
+      else if (x === 'zip') {
+        try {
+          const ents = await unzip(await f.arrayBuffer()); let found = 0;
+          for (const en of ents) {
+            if (ext(en.name) === 'dxf') { dxfs.push({ name: en.name, text: new TextDecoder().decode(en.data), zip: f.name }); found++; }
+            else if (isImg(en.name)) { imgs.push({ name: en.name.split('/').pop(), blob: new Blob([en.data]) }); found++; }
+          }
+          if (!found) skipped.push(f.name + ' (içinde DXF yok)');
+        } catch (e) { console.error(e); skipped.push(f.name + ' (' + (e.message || 'açılamadı') + ')'); }
+      } else skipped.push(f.name);
+    }
+    if (skipped.length) toast(`Açılamadı: ${skipped.join(', ')}. Desteklenen: Trace Vektörel (.zip veya .dxf), görsel, yedek (.json).`, 6000);
     let lastId = null;
-    for (const f of dxfs) {
-      try { const doc = dxfToDoc(await f.text()); lastId = await createDrawing({ name: f.name.replace(/\.dxf$/i, ''), folder, doc }, false); }
-      catch (e) { console.error(e); toast(f.name + ' okunamadı: ' + (e.message || 'geçersiz DXF'), 4000); }
+    if (dxfs.length) {
+      // aynı zip'ten gelen DXF'ler tek çizimde birleşir (katman katman)
+      const groups = {}; for (const d of dxfs) (groups[d.zip || d.name] = groups[d.zip || d.name] || []).push(d);
+      for (const [gname, list] of Object.entries(groups)) {
+        try { lastId = await createDrawing({ name: gname.split('/').pop().replace(/\.(dxf|zip)$/i, ''), folder, doc: dxfToDoc(list) }, false); }
+        catch (e) { console.error(e); toast(gname + ' okunamadı: ' + (e.message || 'geçersiz DXF'), 5000); }
+      }
     }
     if (imgs.length) {
       const doc = blankDoc(); doc.settings.grid = 'none'; doc.pages = [];
-      for (const f of imgs) { try { doc.pages.push(photoPage(doc, await loadPhoto(f), f.name.replace(/\.[^.]+$/, ''))); } catch (e) { toast(f.name + ' açılamadı'); } }
+      for (const f of imgs) { try { doc.pages.push(photoPage(doc, await loadPhoto(f.blob), f.name.replace(/\.[^.]+$/, ''))); } catch (e) { toast(f.name + ' açılamadı'); } }
       if (doc.pages.length) lastId = await createDrawing({ name: imgs.length === 1 ? imgs[0].name.replace(/\.[^.]+$/, '') : `İçe aktarılan (${doc.pages.length} sayfa)`, folder, doc }, false);
     }
     if (lastId) { toast('İçe aktarıldı'); openDrawing(lastId); }
@@ -1000,7 +1041,7 @@ function aciColor(n) {
   const f = k => { const a = .8 * Math.min(l / 100, 1 - l / 100), kk = (k + h / 30) % 12, c = l / 100 - a * Math.max(-1, Math.min(kk - 3, 9 - kk, 1)); return Math.round(c * 255).toString(16).padStart(2, '0'); };
   return '#' + f(0) + f(8) + f(4);
 }
-function dxfToDoc(text) {
+function dxfParse(text) {
   const L = text.replace(/\r/g, '').split('\n'), pairs = [];
   for (let i = 0; i + 1 < L.length; i += 2) pairs.push([parseInt(L[i].trim(), 10), L[i + 1].trim()]);
   if (!pairs.some(p => p[0] === 0 && p[1] === 'SECTION')) throw new Error('DXF biçimi tanınmadı');
@@ -1058,6 +1099,15 @@ function dxfToDoc(text) {
         break;
       }
     }
+  }
+  return { raw, insunits };
+}
+function dxfToDoc(list) {
+  let raw = [], insunits = 0;
+  for (const it of list) {
+    const r = dxfParse(it.text), base = (it.name || '').split('/').pop().replace(/\.dxf$/i, '');
+    if (list.length > 1) r.raw.forEach(x => { if (x.layer === '0') x.layer = base; });
+    raw = raw.concat(r.raw); if (!insunits) insunits = r.insunits;
   }
   if (!raw.length) throw new Error('içinde çizgi bulunamadı');
   // ölçek: birimden cm’e
