@@ -9,7 +9,7 @@
 <meta name="apple-mobile-web-app-title" content="Çizim Defteri">
 <meta name="theme-color" content="#14171b">
 <link rel="manifest" href="manifest.webmanifest">
-<script>window.APP_V='202611282005'</script>
+<script>window.APP_V='202611282010'</script>
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="icon-192.png">
 <style>body{margin:0;font-family:system-ui,-apple-system,sans-serif;overscroll-behavior:none}img{max-width:100%}#gallery{padding-top:env(safe-area-inset-top,0px)}@media (max-width:900px){#gallery{padding-top:0}.side{padding-top:calc(14px + env(safe-area-inset-top,0px))}}</style>
@@ -1047,7 +1047,7 @@ function pickImport() {
           const ents = await unzip(await f.arrayBuffer()); let found = 0;
           for (const en of ents) {
             if (ext(en.name) === 'dxf') { dxfs.push({ name: en.name, text: new TextDecoder().decode(en.data), zip: f.name }); found++; }
-            else if (isImg(en.name)) { imgs.push({ name: en.name.split('/').pop(), blob: new Blob([en.data]) }); found++; }
+            else if (isImg(en.name)) { imgs.push({ name: en.name.split('/').pop(), blob: new Blob([en.data]), zip: f.name }); found++; }
           }
           if (!found) skipped.push(f.name + ' (içinde DXF yok)');
         } catch (e) { console.error(e); skipped.push(f.name + ' (' + (e.message || 'açılamadı') + ')'); }
@@ -1059,7 +1059,25 @@ function pickImport() {
       // aynı zip'ten gelen DXF'ler tek çizimde birleşir (katman katman)
       const groups = {}; for (const d of dxfs) (groups[d.zip || d.name] = groups[d.zip || d.name] || []).push(d);
       for (const [gname, list] of Object.entries(groups)) {
-        try { lastId = await createDrawing({ name: gname.split('/').pop().replace(/\.(dxf|zip)$/i, ''), folder, doc: dxfToDoc(list) }, false); }
+        try {
+          const doc = dxfToDoc(list);
+          // aynı zip'teki fotoğraflar ayrı kayıt olmasın: aynı sayfada, çizimin altında kilitli Fotoğraf katmanına
+          const mine = imgs.filter(im => im.zip && im.zip === list[0].zip);
+          if (mine.length) {
+            const pg = doc.pages[0], R0 = paperRectFor(pg, doc.settings), cb = objsBounds(pg.layers.flatMap(l => l.objs));
+            const box = cb ? [cb[0], cb[1], cb[2] - cb[0], cb[3] - cb[1]] : R0;
+            const photo = mkLayer('Fotoğraf', 'photo', { locked: true, fx: { fade: 0, blur: 0, gray: false } });
+            for (const im of mine) {
+              try {
+                const ph = await loadPhoto(im.blob), sc = Math.max(box[2] / ph.w, box[3] / ph.h), w = ph.w * sc, h = ph.h * sc, aid = 'a' + uid();
+                doc.assets[aid] = ph.src; photo.objs.push({ t: 'i', id: uid(), aid, x: r1(box[0] + (box[2] - w) / 2), y: r1(box[1] + (box[3] - h) / 2), w: r1(w), h: r1(h) });
+              } catch (e) {}
+              imgs.splice(imgs.indexOf(im), 1);
+            }
+            if (photo.objs.length) { pg.layers.unshift(photo); toast('Fotoğraf çizimin altına yerleştirildi. Kaymışsa Katmanlar’dan kilidini açıp Seç aracıyla hizalayın.', 5000); }
+          }
+          lastId = await createDrawing({ name: gname.split('/').pop().replace(/\.(dxf|zip)$/i, ''), folder, doc }, false);
+        }
         catch (e) { console.error(e); toast(gname + ' okunamadı: ' + (e.message || 'geçersiz DXF'), 5000); }
       }
     }
