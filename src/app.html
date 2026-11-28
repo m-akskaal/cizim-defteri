@@ -74,7 +74,7 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 .btn.danger{color:var(--danger)}
 .btn.sm{height:36px;padding:0 12px;font-size:13.5px;border-radius:10px}
 .btn svg.i{width:19px;height:19px}
-.qa{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:26px 0 8px}
+.qa{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin:26px 0 8px}
 .qa button{display:flex;align-items:center;gap:14px;text-align:left;padding:16px;border-radius:16px;background:var(--surface);border:1px solid var(--line);min-width:0;transition:border-color .15s,transform .15s}
 .qa button:hover{border-color:var(--accent);transform:translateY(-1px)}
 .qa .ic{width:48px;height:48px;border-radius:12px;display:grid;place-items:center;flex:none;background:var(--bg);color:var(--fg)}
@@ -709,7 +709,8 @@ function renderGallery() {
       el('button', { onclick: () => pickPhoto(newFromPhoto) }, [el('span', { class: 'ic', html: svg('photo') }), el('span', {}, [el('b', { text: 'Fotoğraftan' }), el('small', { text: 'Mekânın fotoğrafını çekin, üstüne ölçü ve not yazın' })])]),
       curFolder
         ? el('button', { onclick: () => cardMenu(curFolder) }, [el('span', { class: 'ic', html: svg('more') }), el('span', {}, [el('b', { text: 'Proje seçenekleri' }), el('small', { text: 'Yeniden adlandır veya sil' })])])
-        : el('button', { onclick: newFolder }, [el('span', { class: 'ic', html: svg('folder') }), el('span', {}, [el('b', { text: 'Yeni proje' }), el('small', { text: 'Müşteri adıyla klasör açın' })])])
+        : el('button', { onclick: newFolder }, [el('span', { class: 'ic', html: svg('folder') }), el('span', {}, [el('b', { text: 'Yeni proje' }), el('small', { text: 'Müşteri adıyla klasör açın' })])]),
+      el('button', { onclick: pickImport }, [el('span', { class: 'ic', html: svg('down') }), el('span', {}, [el('b', { text: 'İçe aktar' }), el('small', { text: 'Trace DXF, görseller veya yedek dosyası' })])])
     ]));
   }
   const body = el('div'); main.append(body);
@@ -870,6 +871,131 @@ function newFromPhoto(ph) {
   createDrawing({ name: 'Fotoğraf ' + (INDEX.filter(d => d.kind === 'drawing').length + 1), folder: nav.view === 'folder' ? nav.folder : null, doc });
 }
 
+/* ---- İçe aktarma: Trace DXF, çoklu görsel, yedek ---- */
+function pickImport() {
+  const inp = el('input', { type: 'file', multiple: true });   // accept yok: iPad'de tüm dosya türleri seçilebilsin
+  inp.onchange = async () => {
+    const files = [...(inp.files || [])]; if (!files.length) return;
+    const folder = nav.view === 'folder' ? nav.folder : null;
+    const ext = f => (f.name.split('.').pop() || '').toLowerCase();
+    const json = files.find(f => ext(f) === 'json'); if (json) return importBackupFile(json);
+    const dxfs = files.filter(f => ext(f) === 'dxf'), imgs = files.filter(f => /^image\//.test(f.type) || ['jpg', 'jpeg', 'png', 'heic', 'webp'].includes(ext(f)));
+    const other = files.filter(f => !dxfs.includes(f) && !imgs.includes(f));
+    if (other.length) toast(`${other.map(f => f.name).join(', ')} açılamadı. Desteklenen: DXF, görsel, yedek (.json). Trace “Proje” ve PDF dosyaları henüz desteklenmiyor.`, 5000);
+    let lastId = null;
+    for (const f of dxfs) {
+      try { const doc = dxfToDoc(await f.text()); lastId = await createDrawing({ name: f.name.replace(/\.dxf$/i, ''), folder, doc }, false); }
+      catch (e) { console.error(e); toast(f.name + ' okunamadı: ' + (e.message || 'geçersiz DXF'), 4000); }
+    }
+    if (imgs.length) {
+      const doc = blankDoc(); doc.settings.grid = 'none'; doc.pages = [];
+      for (const f of imgs) { try { doc.pages.push(photoPage(doc, await loadPhoto(f), f.name.replace(/\.[^.]+$/, ''))); } catch (e) { toast(f.name + ' açılamadı'); } }
+      if (doc.pages.length) lastId = await createDrawing({ name: imgs.length === 1 ? imgs[0].name.replace(/\.[^.]+$/, '') : `İçe aktarılan (${doc.pages.length} sayfa)`, folder, doc }, false);
+    }
+    if (lastId) { toast('İçe aktarıldı'); openDrawing(lastId); }
+  };
+  inp.click();
+}
+const ACI = { 1: '#e0362c', 2: '#f5c400', 3: '#2e9e44', 4: '#14a3b8', 5: '#1f6feb', 6: '#c026d3', 7: '#1f2328', 8: '#6b7280', 9: '#a3a9b1' };
+function aciColor(n) {
+  n = Math.abs(n | 0); if (ACI[n]) return ACI[n]; if (n < 10 || n > 249) return '#1f2328';
+  const h = Math.floor((n - 10) / 10) * 15, sub = (n - 10) % 10, l = [50, 65, 40, 58, 32, 50, 26, 40, 20, 30][sub];
+  const f = k => { const a = .8 * Math.min(l / 100, 1 - l / 100), kk = (k + h / 30) % 12, c = l / 100 - a * Math.max(-1, Math.min(kk - 3, 9 - kk, 1)); return Math.round(c * 255).toString(16).padStart(2, '0'); };
+  return '#' + f(0) + f(8) + f(4);
+}
+function dxfToDoc(text) {
+  const L = text.replace(/\r/g, '').split('\n'), pairs = [];
+  for (let i = 0; i + 1 < L.length; i += 2) pairs.push([parseInt(L[i].trim(), 10), L[i + 1].trim()]);
+  if (!pairs.some(p => p[0] === 0 && p[1] === 'SECTION')) throw new Error('DXF biçimi tanınmadı');
+  // başlık: birim, katman renkleri
+  let insunits = 0; const layerColor = {};
+  for (let i = 0; i < pairs.length; i++) {
+    if (pairs[i][0] === 9 && pairs[i][1] === '$INSUNITS') { const n = pairs.slice(i + 1, i + 4).find(p => p[0] === 70); if (n) insunits = +n[1]; }
+    if (pairs[i][0] === 0 && pairs[i][1] === 'LAYER') { let nm = null, col = null; for (let j = i + 1; j < pairs.length && pairs[j][0] !== 0; j++) { if (pairs[j][0] === 2) nm = pairs[j][1]; if (pairs[j][0] === 62) col = +pairs[j][1]; if (pairs[j][0] === 420) col = 'rgb' + pairs[j][1]; } if (nm != null && col != null) layerColor[nm] = col; }
+  }
+  // varlıkları topla
+  const st = pairs.findIndex((p, i) => p[0] === 2 && p[1] === 'ENTITIES' && pairs[i - 1] && pairs[i - 1][1] === 'SECTION');
+  if (st < 0) throw new Error('çizim bölümü yok');
+  const ents = []; let cur = null;
+  for (let i = st + 1; i < pairs.length; i++) {
+    const [c, v] = pairs[i];
+    if (c === 0) { if (v === 'ENDSEC') break; cur = { type: v, g: [] }; ents.push(cur); continue; }
+    if (cur) cur.g.push([c, v]);
+  }
+  const colOf = e => {
+    const tc = e.g.find(p => p[0] === 420); if (tc) return '#' + (+tc[1]).toString(16).padStart(6, '0');
+    const ci = e.g.find(p => p[0] === 62); const lay = (e.g.find(p => p[0] === 8) || [0, '0'])[1];
+    if (ci && +ci[1] !== 256 && +ci[1] !== 0) return aciColor(+ci[1]);
+    const lc = layerColor[lay]; if (typeof lc === 'string') return '#' + (+lc.slice(3)).toString(16).padStart(6, '0');
+    return lc != null ? aciColor(lc) : '#1f2328';
+  };
+  const num = (e, c, d = 0) => { const p = e.g.find(q => q[0] === c); return p ? parseFloat(p[1]) : d; };
+  const all = (e, c) => e.g.filter(q => q[0] === c).map(q => parseFloat(q[1]));
+  const raw = []; // {layer, kind, pts:[[x,y]...], closed, color, w, text, h, rot}
+  let poly = null;
+  for (const e of ents) {
+    const layer = (e.g.find(p => p[0] === 8) || [0, 'Trace'])[1], color = colOf(e), lw = num(e, 370, -1), cw = num(e, 43, 0);
+    const w = lw > 0 ? { mm: lw / 100 } : cw > 0 ? { u: cw } : null; // kâğıt kalınlığı (mm) veya çizim birimi
+    switch (e.type) {
+      case 'LINE': raw.push({ layer, kind: 'line', pts: [[num(e, 10), num(e, 20)], [num(e, 11), num(e, 21)]], color, w }); break;
+      case 'LWPOLYLINE': { const xs = all(e, 10), ys = all(e, 20); raw.push({ layer, kind: 'poly', pts: xs.map((x, k) => [x, ys[k]]), closed: (num(e, 70) & 1) === 1, color, w }); break; }
+      case 'POLYLINE': poly = { layer, kind: 'poly', pts: [], closed: (num(e, 70) & 1) === 1, color, w }; break;
+      case 'VERTEX': if (poly) poly.pts.push([num(e, 10), num(e, 20)]); break;
+      case 'SEQEND': if (poly) { raw.push(poly); poly = null; } break;
+      case 'SPLINE': { let xs = all(e, 11), ys = all(e, 21); if (xs.length < 2) { xs = all(e, 10); ys = all(e, 20); } raw.push({ layer, kind: 'poly', pts: xs.map((x, k) => [x, ys[k]]), closed: (num(e, 70) & 1) === 1, color, w, smooth: true }); break; }
+      case 'CIRCLE': raw.push({ layer, kind: 'circle', pts: [[num(e, 10), num(e, 20)]], r: num(e, 40), color, w }); break;
+      case 'ARC': {
+        const cx = num(e, 10), cy = num(e, 20), r = num(e, 40); let a0 = num(e, 50), a1 = num(e, 51); if (a1 < a0) a1 += 360;
+        const n = Math.max(6, Math.ceil((a1 - a0) / 6)), pts = []; for (let k = 0; k <= n; k++) { const a = (a0 + (a1 - a0) * k / n) * Math.PI / 180; pts.push([cx + r * Math.cos(a), cy + r * Math.sin(a)]); }
+        raw.push({ layer, kind: 'poly', pts, color, w }); break;
+      }
+      case 'ELLIPSE': {
+        const cx = num(e, 10), cy = num(e, 20), mx = num(e, 11), my = num(e, 21), ratio = num(e, 40, 1); let t0 = num(e, 41, 0), t1 = num(e, 42, Math.PI * 2); if (t1 < t0) t1 += Math.PI * 2;
+        const n = 48, pts = []; for (let k = 0; k <= n; k++) { const t = t0 + (t1 - t0) * k / n, c = Math.cos(t), s2 = Math.sin(t) * ratio; pts.push([cx + mx * c - my * s2, cy + my * c + mx * s2]); }
+        raw.push({ layer, kind: 'poly', pts, color, w }); break;
+      }
+      case 'TEXT': case 'MTEXT': {
+        let t = e.g.filter(p => p[0] === 3).map(p => p[1]).join('') + ((e.g.find(p => p[0] === 1) || [0, ''])[1]);
+        t = t.replace(/\\P/g, '\n').replace(/\\[A-Za-z][^;]*;/g, '').replace(/[{}]/g, '').trim();
+        if (t) raw.push({ layer, kind: 'text', pts: [[num(e, 10), num(e, 20)]], text: t, h: num(e, 40, 1), rot: num(e, 50), color });
+        break;
+      }
+    }
+  }
+  if (!raw.length) throw new Error('içinde çizgi bulunamadı');
+  // ölçek: birimden cm’e
+  const doc = blankDoc(), cpp = doc.settings.cell / GRID;
+  const toCm = { 1: 2.54, 2: 30.48, 4: 0.1, 5: 1, 6: 100 }[insunits];
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const r of raw) for (const [x, y] of r.pts) { x0 = Math.min(x0, x - (r.r || 0)); x1 = Math.max(x1, x + (r.r || 0)); y0 = Math.min(y0, y - (r.r || 0)); y1 = Math.max(y1, y + (r.r || 0)); }
+  const span = Math.max(x1 - x0, y1 - y0) || 1;
+  let k = toCm ? toCm / cpp : 0;                         // çizim birimi → dünya pikseli
+  const spanCm = toCm ? span * toCm : 0;
+  if (!k || spanCm < 20 || spanCm > 20000) k = 1100 / span; // birim yoksa veya anlamsızsa kâğıda sığdır
+  const X = x => r1((x - x0) * k), Y = y => r1((y1 - y) * k);  // DXF’te y yukarı
+  const layers = {};
+  const lay = name => layers[name] || (layers[name] = mkLayer(name === '0' ? 'Trace' : name));
+  const wOf = r => { if (!r.w) return SIZES[1]; const px = r.w.mm != null ? r.w.mm * 5 : r.w.u * k; return clamp(r1(px), 1, 14); };
+  for (const r of raw) {
+    const L2 = lay(r.layer).objs;
+    if (r.kind === 'line') L2.push({ t: 'l', id: uid(), a: [X(r.pts[0][0]), Y(r.pts[0][1])], b: [X(r.pts[1][0]), Y(r.pts[1][1])], c: r.color, w: wOf(r) });
+    else if (r.kind === 'circle') L2.push({ t: 'c', id: uid(), cx: X(r.pts[0][0]), cy: Y(r.pts[0][1]), r: r1(r.r * k), c: r.color, w: wOf(r), fill: 'none' });
+    else if (r.kind === 'text') L2.push({ t: 'x', id: uid(), p: [X(r.pts[0][0]), r1(Y(r.pts[0][1]) - r.h * k)], c: r.color, s: clamp(r1(r.h * k), 8, 120), txt: r.text, font: 'sans', bg: 'none' });
+    else if (r.pts.length > 1) {
+      const pts = []; const src = r.closed ? [...r.pts, r.pts[0]] : r.pts;
+      for (const [x, y] of src) pts.push(X(x), Y(y), .5);
+      L2.push({ t: 's', id: uid(), tool: 'marker', c: r.color, w: wOf(r) / 1.2, pts, lin: !r.smooth && r.pts.length < 400 });
+    }
+  }
+  const pg = doc.pages[0];
+  const names = Object.keys(layers);
+  pg.layers = [...names.map(n => layers[n]), mkLayer('Ölçüler', 'dims')];
+  pg.active = pg.layers[0].id;
+  if (names.length === 1 && names[0] === '0') pg.layers[0].name = 'Trace';
+  fitPaperTo(pg, doc.settings, objsBounds(pg.layers.flatMap(l => l.objs)));
+  return doc;
+}
+
 /* ---- Örnek ---- */
 async function addSample() {
   const k = 2.4, W = 452 * k, H = 386 * k, d0 = 160 * k, d1 = 250 * k, wl = 20 * k;
@@ -987,8 +1113,9 @@ function strokePath(o) {
     for (let i = 0; i < n; i++) { const r = rad(i); p.moveTo(Pt[i * 3] + r, Pt[i * 3 + 1]); p.arc(Pt[i * 3], Pt[i * 3 + 1], r, 0, Math.PI * 2); }
   } else {
     p.moveTo(Pt[0], Pt[1]); if (n === 1) p.lineTo(Pt[0] + 0.01, Pt[1]);
-    for (let i = 1; i < n - 1; i++) p.quadraticCurveTo(Pt[i * 3], Pt[i * 3 + 1], (Pt[i * 3] + Pt[i * 3 + 3]) / 2, (Pt[i * 3 + 1] + Pt[i * 3 + 4]) / 2);
-    if (n > 1) p.lineTo(Pt[(n - 1) * 3], Pt[(n - 1) * 3 + 1]);
+    if (o.lin) for (let i = 1; i < n; i++) p.lineTo(Pt[i * 3], Pt[i * 3 + 1]);
+    else for (let i = 1; i < n - 1; i++) p.quadraticCurveTo(Pt[i * 3], Pt[i * 3 + 1], (Pt[i * 3] + Pt[i * 3 + 3]) / 2, (Pt[i * 3 + 1] + Pt[i * 3 + 4]) / 2);
+    if (n > 1 && !o.lin) p.lineTo(Pt[(n - 1) * 3], Pt[(n - 1) * 3 + 1]);
   }
   pathCache.set(o, p); return p;
 }
@@ -2149,8 +2276,11 @@ async function exportBackup() {
 }
 function importBackup() {
   const inp = el('input', { type: 'file', accept: '.json,application/json' });
-  inp.onchange = async () => {
-    const f = inp.files && inp.files[0]; if (!f) return;
+  inp.onchange = () => { const f = inp.files && inp.files[0]; if (f) importBackupFile(f); };
+  inp.click();
+}
+async function importBackupFile(f) {
+  {
     let data; try { data = JSON.parse(await f.text()); } catch (e) { return toast('Dosya okunamadı'); }
     if (!data || data.app !== 'viviano-cizim-defteri') return toast('Bu dosya bir Çizim Defteri yedeği değil');
     if (!await confirmBox('Yedek yüklensin mi?', `${data.folders.length} proje ve ${data.drawings.length} çizim yüklenecek. Mevcut çizimleriniz silinmez.`, 'Yükle')) return;
@@ -2163,8 +2293,7 @@ function importBackup() {
     if (data.prefs && !prefs.firm && !prefs.logo) { prefs = { ...prefs, ...data.prefs }; Store.set('prefs', { kind: 'prefs', ...data.prefs }); loadLogo(); }
     document.querySelector('.scrim')?.remove();
     toast(`${data.drawings.length} çizim yüklendi`); renderGallery();
-  };
-  inp.click();
+  }
 }
 function shrinkLogo(src) {
   return new Promise(res => { const im = new Image(); im.onload = () => { const s = Math.min(1, 360 / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas'); c.width = Math.round(im.naturalWidth * s); c.height = Math.round(im.naturalHeight * s); const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0, c.width, c.height); res(c.toDataURL('image/jpeg', .9)); }; im.onerror = () => res(''); im.src = src; });
