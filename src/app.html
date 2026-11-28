@@ -952,6 +952,45 @@ function newFromPhoto(ph) {
 }
 
 /* ---- İçe aktarma: Trace DXF, çoklu görsel, yedek ---- */
+// Küçük, bağımsız DEFLATE çözücü (Safari'nin sıkı DecompressionStream'i bazı zip'lerde hata veriyor)
+function inflateRaw(data) {
+  let ip = 0, bb = 0, bc = 0, op = 0, out = new Uint8Array(Math.max(4096, data.length * 4));
+  const grow = n => { if (op + n > out.length) { const o = new Uint8Array(Math.max(out.length * 2, op + n)); o.set(out.subarray(0, op)); out = o; } };
+  const bit = () => { if (!bc) { if (ip >= data.length) throw new Error('ZIP verisi eksik'); bb = data[ip++]; bc = 8; } const b = bb & 1; bb >>= 1; bc--; return b; };
+  const bits = n => { let v = 0; for (let i = 0; i < n; i++) v |= bit() << i; return v; };
+  const build = (lens, n) => { const counts = new Uint16Array(16), offs = new Uint16Array(16), syms = new Uint16Array(n); for (let i = 0; i < n; i++) counts[lens[i]]++; counts[0] = 0; for (let i = 1; i < 16; i++) offs[i] = offs[i - 1] + counts[i - 1]; for (let i = 0; i < n; i++) if (lens[i]) syms[offs[lens[i]]++] = i; return { counts, syms }; };
+  const decode = t => { let sum = 0, cur = 0, len = 0; do { cur = 2 * cur + bit(); len++; if (len > 15) throw new Error('ZIP verisi bozuk'); sum += t.counts[len]; cur -= t.counts[len]; } while (cur >= 0); return t.syms[sum + cur]; };
+  const LB = [3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31, 35, 43, 51, 59, 67, 83, 99, 115, 131, 163, 195, 227, 258], LE = [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0];
+  const DB = [1, 2, 3, 4, 5, 7, 9, 13, 17, 25, 33, 49, 65, 97, 129, 193, 257, 385, 513, 769, 1025, 1537, 2049, 3073, 4097, 6145, 8193, 12289, 16385, 24577], DE = [0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13, 13];
+  let fl = null, fd = null; const fixed = () => { if (!fl) { const l = new Uint8Array(288); l.fill(8, 0, 144); l.fill(9, 144, 256); l.fill(7, 256, 280); l.fill(8, 280, 288); fl = build(l, 288); fd = build(new Uint8Array(30).fill(5), 30); } return [fl, fd]; };
+  const ORD = [16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15];
+  let final;
+  do {
+    final = bit(); const type = bits(2);
+    if (type === 0) { bc = 0; const len = data[ip] | data[ip + 1] << 8; ip += 4; grow(len); out.set(data.subarray(ip, ip + len), op); op += len; ip += len; continue; }
+    let lt, dt;
+    if (type === 1) [lt, dt] = fixed();
+    else if (type === 2) {
+      const hlit = bits(5) + 257, hdist = bits(5) + 1, hclen = bits(4) + 4, cl = new Uint8Array(19);
+      for (let i = 0; i < hclen; i++) cl[ORD[i]] = bits(3);
+      const ct = build(cl, 19), lens = new Uint8Array(hlit + hdist);
+      for (let i = 0; i < hlit + hdist;) {
+        const sym = decode(ct);
+        if (sym < 16) lens[i++] = sym;
+        else if (sym === 16) { const prev = lens[i - 1], r = 3 + bits(2); for (let k = 0; k < r; k++) lens[i++] = prev; }
+        else if (sym === 17) i += 3 + bits(3); else i += 11 + bits(7);
+      }
+      lt = build(lens.subarray(0, hlit), hlit); dt = build(lens.subarray(hlit), hdist);
+    } else throw new Error('ZIP verisi bozuk');
+    for (;;) {
+      const sym = decode(lt);
+      if (sym < 256) { grow(1); out[op++] = sym; }
+      else if (sym === 256) break;
+      else { const s = sym - 257, len = LB[s] + bits(LE[s]), d = decode(dt), dist = DB[d] + bits(DE[d]); grow(len); for (let k = 0; k < len; k++, op++) out[op] = out[op - dist]; }
+    }
+  } while (!final);
+  return out.slice(0, op);
+}
 // ZIP açıcı (ek kütüphane yok): Trace "Vektörel" çıktısı .zip içinde .dxf verir
 async function unzip(buf) {
   const dv = new DataView(buf), u8 = new Uint8Array(buf), dec = new TextDecoder();
@@ -963,12 +1002,11 @@ async function unzip(buf) {
     const method = dv.getUint16(off + 10, true), csize = dv.getUint32(off + 20, true), nlen = dv.getUint16(off + 28, true), xlen = dv.getUint16(off + 30, true), clen = dv.getUint16(off + 32, true), loff = dv.getUint32(off + 42, true);
     const name = dec.decode(u8.subarray(off + 46, off + 46 + nlen)); off += 46 + nlen + xlen + clen;
     if (name.endsWith('/') || /(^|\/)__MACOSX\/|(^|\/)\._/.test(name)) continue;
-    const ds = loff + 30 + dv.getUint16(loff + 26, true) + dv.getUint16(loff + 28, true), raw = u8.slice(ds, ds + csize);
+    const ds = loff + 30 + dv.getUint16(loff + 26, true) + dv.getUint16(loff + 28, true), raw = u8.subarray(ds, csize && csize !== 0xffffffff ? ds + csize : u8.length);
     let data;
     if (method === 0) data = raw;
     else if (method === 8) {
-      if (typeof DecompressionStream === 'undefined') throw new Error('Bu cihaz ZIP açamıyor; iPadOS’u güncelleyin veya dosyayı Dosyalar’da açıp içindeki DXF’i seçin');
-      data = new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
+      data = inflateRaw(raw);
     } else continue;
     out.push({ name, data });
   }
