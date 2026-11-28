@@ -145,7 +145,7 @@ svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 .title-btn small .dot.busy{background:var(--accent)} .title-btn small .dot.bad{background:var(--danger)}
 .title-btn>span{display:block;overflow:hidden;text-overflow:ellipsis;line-height:1.25}
 .vsep{width:1px;height:26px;background:var(--chrome-line);margin:0 3px;flex:none}
-.rail{position:absolute;left:max(10px,env(safe-area-inset-left,0px));top:50%;transform:translateY(-50%);display:flex;flex-direction:column;align-items:center;gap:2px;border-radius:16px;padding:4px;z-index:3;max-height:calc(100% - 150px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));overflow-y:auto;scrollbar-width:none}
+.rail{position:absolute;left:max(10px,env(safe-area-inset-left,0px));top:50%;transform:translateY(-50%);display:flex;flex-direction:column;align-items:center;gap:2px;border-radius:16px;padding:4px;z-index:3;max-height:calc(100% - 76px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));top:calc(50% + 24px);overflow-y:auto;scrollbar-width:none}
 #editor.lefty .rail{left:auto;right:max(10px,env(safe-area-inset-right,0px))}
 #editor.lefty .drawer{right:auto;left:max(10px,env(safe-area-inset-left,0px))}
 .rail .ib.grp::after{content:"";position:absolute;right:5px;bottom:5px;border:3px solid transparent;border-right-color:currentColor;border-bottom-color:currentColor;opacity:.45}
@@ -1609,13 +1609,15 @@ function buildDock() {
   const r = $('#rail'); r.replaceChildren(); closePop();
   const min = lsGet('railMin', false);
   const groups = min ? RAIL.filter(g => g[1].includes(E ? E.tool : 'pen')) : RAIL;
+  // renk ve kalınlık en üstte: şerit kısa ekranda kayarsa bile hep görünür
+  r.append(el('button', { class: 'cbtn', id: 'cBtn', 'data-popper': 'color', title: 'Renk paleti', 'aria-label': 'Renk paleti', html: '<i></i>', onclick: ev => colorPop(ev.currentTarget) }));
+  r.append(el('button', { class: 'ib', id: 'zBtn', 'data-popper': 'size', title: 'Kalınlık / yazı boyu', 'aria-label': 'Kalınlık seç', html: '<i class="szdot" style="display:block;border-radius:50%;background:currentColor"></i>', onclick: ev => sizePop(ev.currentTarget) }));
+  r.append(el('span', { class: 'hsep' }));
   for (const [gid, tools] of groups) {
     const t = E && tools.includes(E.tool) ? E.tool : (tools.includes(groupLast[gid]) ? groupLast[gid] : tools[0]);
     r.append(el('button', { class: 'ib' + (tools.length > 1 ? ' grp' : ''), 'data-group': gid, 'data-popper': 'g-' + gid, title: TOOL_LABEL[t], 'aria-label': TOOL_LABEL[t], html: svg(t), onclick: ev => railTap(gid, ev.currentTarget) }));
   }
   r.append(el('span', { class: 'hsep' }));
-  r.append(el('button', { class: 'cbtn', id: 'cBtn', 'data-popper': 'color', title: 'Renk', 'aria-label': 'Renk seç', html: '<i></i>', onclick: ev => colorPop(ev.currentTarget) }));
-  r.append(el('button', { class: 'ib', id: 'zBtn', 'data-popper': 'size', title: 'Kalınlık / yazı boyu', 'aria-label': 'Kalınlık seç', html: '<i class="szdot" style="display:block;border-radius:50%;background:currentColor"></i>', onclick: ev => sizePop(ev.currentTarget) }));
   r.append(el('button', { class: 'tog', title: min ? 'Araçları aç' : 'Araçları daralt', 'aria-label': min ? 'Araçları aç' : 'Araçları daralt', html: svg(min === !dev.lefty ? 'expand' : 'collapse'), onclick: () => { lsSet('railMin', !min); buildDock(); syncDock(); } }));
   const icons = { bBack: 'back', bUndo: 'undo', bRedo: 'redo', bFit: 'fit', bGuide: 'ruler', bPhoto: 'photo', bDrawer: 'layers', bSettings: 'paper', bExport: 'share', dClose: 'x' };
   for (const [id, ic] of Object.entries(icons)) $('#' + id).innerHTML = svg(ic);
